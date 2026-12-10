@@ -134,6 +134,42 @@ class InstallerAssetTests(unittest.TestCase):
                 self.assertEqual(icon[:4],bytes((0,0,1,0)))
                 self.assertGreater(len(icon),4000)
 
+    def test_distribution_normalizes_windows_checkout_shell_scripts(self):
+        import json
+        import shutil
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/"source"
+            for rel in (*ALLOWED_FILES,"server/installer_cli/connect.cjs"):
+                dst=root/rel
+                dst.parent.mkdir(parents=True,exist_ok=True)
+                raw=(HERE/rel).read_bytes()
+                if rel.endswith(".sh") or rel=="install/remote-hub":
+                    raw=raw.replace(b"\r\n",b"\n").replace(b"\n",b"\r\n")
+                    self.assertIn(b"\r\n",raw)
+                dst.write_bytes(raw)
+            packages=build_distributions(root,Path(tmp)/"output","https://hub.example.org")
+            agent=packages[AGENT].read_bytes()
+            with tarfile.open(fileobj=io.BytesIO(agent)) as archive:
+                for rel in ALLOWED_FILES:
+                    raw=archive.extractfile("asc-remote-hub/"+rel).read()
+                    if rel.endswith(".sh") or rel=="install/remote-hub":
+                        expected=(HERE/rel).read_bytes().replace(b"\r\n",b"\n")
+                        self.assertEqual(raw,expected)
+                        self.assertNotIn(b"\r",raw)
+                        if shutil.which("bash"):
+                            subprocess.run(["bash","-n"],input=raw,check=True)
+                            if rel.endswith("install_linux.sh"):
+                                result=subprocess.run(["bash","-s"],input=raw,capture_output=True)
+                                self.assertEqual(result.returncode,2)
+                                self.assertIn(b"Usage:",result.stderr)
+                                self.assertNotIn(b"pipefail",result.stderr)
+                    else:
+                        self.assertEqual(raw,(root/rel).read_bytes())
+            with tarfile.open(packages[CLI]) as archive:
+                self.assertEqual(archive.extractfile("package/assets/"+AGENT).read(),agent)
+                self.assertIn(hashlib.sha256(agent).hexdigest().encode(),archive.extractfile("package/bin/connect.cjs").read())
+
     def test_brand_icons_available_without_authentication(self):
         with urlopen(self.url+"/",timeout=8) as response:
             html=response.read().decode("utf-8")

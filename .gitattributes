@@ -1,0 +1,2 @@
+*.sh text eol=lf
+install/remote-hub text eol=lf

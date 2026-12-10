@@ -93,7 +93,12 @@ def build_distributions(project_root: Path, data_dir: Path, origin: str) -> dict
         f = root / rel
         if not f.is_file() or f.is_symlink():
             raise ValueError("Missing or symlinked public source file: " + rel)
-        agent_entries["asc-remote-hub/" + rel] = (f.read_bytes(), 0o644)
+        raw = f.read_bytes()
+        # Git checkouts on Windows can contain CRLF. Normalize shell scripts
+        # before archiving and hashing; never transform binary assets.
+        if f.suffix == ".sh" or rel == "install/remote-hub":
+            raw = raw.replace(b"\r\n", b"\n")
+        agent_entries["asc-remote-hub/" + rel] = (raw, 0o644)
     install_guide = (
         "# ASC Remote Hub Agent\\n\\n"
         "Use the installation command displayed on your hub's website.\\n"
