@@ -16,7 +16,7 @@ import re
 import tarfile
 import tempfile
 
-RELEASE = "1.1.9"
+RELEASE = "1.2.1"
 CLI = f"cli-{RELEASE}.tgz"
 AGENT = f"asc-remote-hub-agent-{RELEASE}.tar.gz"
 ALLOWED_FILES = (
@@ -25,6 +25,7 @@ ALLOWED_FILES = (
     "client/asc_isolated_desktop.py",
     "client/windows_uia.ps1",
     "client/bridge.py",
+    "client/multi_hub.py",
     "client/asc_desktop_native.py",
     "client/asc_desktop_workflows.py",
     "client/asc_desktop_ffi.py",
@@ -34,6 +35,7 @@ ALLOWED_FILES = (
     "install/asc-remote-hub.ico",
     "install/launch_tray_windows.vbs",
     "install/install_linux.sh",
+    "install/remote-hub",
     "install/manage_agent.py",
     "install/setup_native_desktop.py",
     "install/game_agent_settings.py",

@@ -111,7 +111,7 @@ class DesktopFFI:
 
     @staticmethod
     def _decode(rc:int,pointer:ctypes.c_void_p,library,mutating:bool)->dict:
-        from asc_desktop_native import NativeDesktopError
+        from asc_desktop_native import NativeDesktopError,safe_failure_reason
         raw=b""
         try:
             if pointer.value:
@@ -137,7 +137,7 @@ class DesktopFFI:
             else:
                 disposition={"delivery":disposition.get("delivery","unknown"),
                              "retry":disposition.get("retry","unknown")}
-            raise NativeDesktopError(code,disposition)
+            raise NativeDesktopError(code,disposition,reason=safe_failure_reason(error))
         return result
 
     def status(self,sid:str|None=None)->dict:

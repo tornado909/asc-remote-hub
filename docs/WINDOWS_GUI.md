@@ -69,6 +69,6 @@ Do not enable this on a computer someone is actively using without their agreeme
 
 ## Upgrade and testing
 
-The public installer command remains stable: `npx --yes https://hub.example.com/cli.tgz`. Release **1.1.1** includes `client/windows_uia.ps1`, `client/bridge.py` and `client/asc_remote_commander.py`.
+The public installer command remains stable: `npx --yes https://hub.example.org/cli.tgz`. Release **1.2.1** includes `client/windows_uia.ps1`, `client/bridge.py` and `client/asc_remote_commander.py`.
 
 The Windows GUI safety suite is `tests/test_gui_safety.py`. After upgrading, verify `machine_info.agent_version` is `1.1.1` and refresh the MCP client's tool catalog. Never test legacy clicks on an occupied user's desktop.

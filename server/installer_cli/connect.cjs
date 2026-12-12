@@ -11,8 +11,8 @@ const readline=require('node:readline/promises');
 const {once}=require('node:events');
 
 const ORIGIN='__HUB_ORIGIN__';
-const VERSION='1.1.9';
-const ARCHIVE='asc-remote-hub-agent-1.1.9.tar.gz';
+const VERSION='1.2.1';
+const ARCHIVE='asc-remote-hub-agent-1.2.1.tar.gz';
 const CHECKSUM='__ARCHIVE_SHA256__';
 const WIN=process.platform==='win32';
 const HOME=os.homedir();
@@ -199,6 +199,13 @@ async function manageAgent(opt){
   const {py,tar}=environment();
   const dir=path.join(HOME,'.asc-remote-hub','agent');
   const config=credentialPath();
+  const localManager=path.join(dir,'install','manage_agent.py');
+  if(fs.existsSync(localManager)&&fs.existsSync(path.join(dir,'client','multi_hub.py'))){
+    const args=[localManager,opt.action];
+    if(opt.action==='unpair')args.push('--hub',ORIGIN);
+    if(opt.localOnly)args.push('--local-only');if(opt.dryRun)args.push('--dry-run');if(opt.yes)args.push('--yes');
+    exec(py,args);return;
+  }
   if(!fs.existsSync(dir)&&!fs.existsSync(config)){
     console.log('Агент не установлен или не привязан для текущего пользователя.');
     return;
@@ -253,7 +260,7 @@ async function installVerifiedAgentFiles(source,dir){
 async function main(){
   const opt=options(process.argv.slice(2));
   if(opt.help){help();return;}
-  if(opt.version){console.log(VERSION);return;}
+  if(opt.version){console.log(VERSION);console.log("https://github.com/tornado909/asc-remote-hub");return;}
   if(!['win32','linux'].includes(process.platform))fail('Поддерживаются только Windows и Linux.');
   if(opt.action!=='connect'){await manageAgent(opt);return;}
   console.log('\nASC Remote Hub '+VERSION+' — '+(WIN?'Windows':'Linux'));
@@ -268,8 +275,15 @@ async function main(){
   if(configured){
     try{existing=JSON.parse(fs.readFileSync(credentialPath(),'utf8'));}
     catch(_e){fail('Настройки устройства повреждены. Не перезаписываю действующую привязку.');}
-    if(existing.hub_url!==ORIGIN)
-      fail('Устройство привязано к другому хабу. Существующий токен сохранён.');
+    if(existing.hub_url!==ORIGIN || existing.removed){
+      const localBridge=path.join(dir,'client','bridge.py');
+      if(!fs.existsSync(path.join(dir,'client','multi_hub.py')))fail('Обновите агент с первого хаба до 1.2.1, затем добавьте новый хаб.');
+      if(!opt.mode){const a=await question('Доступ [1: чтение / 2: полный]: ');if(a!==''&&a!=='1'&&a!=='2')fail('Неверный режим');opt.mode=a==='2'?'full':'read-only';}
+      const workerPy=WIN?path.join(dir,'.venv','Scripts','python.exe'):py;
+      const args=[localBridge,'hub','add','--hub',ORIGIN,'--name',opt.name,'--roots',...allowed.split(';')];
+      if(opt.mode==='full')args.push('--full');
+      exec(workerPy,args);return;
+    }
     if(!existing.device_id||!existing.token_file||!fs.existsSync(existing.token_file))
       fail('В настройках отсутствует ключ устройства. Исправьте привязку в кабинете без удаления других устройств.');
   } else if(!opt.dryRun&&fs.existsSync(dir)){

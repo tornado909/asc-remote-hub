@@ -73,6 +73,21 @@ class ServerViewTests(unittest.TestCase):
         self.assertEqual(headers["Cache-Control"],"no-store")
         self.assertEqual(headers["Vary"],"Cookie")
 
+    def test_public_and_private_share_workspace_and_installer(self):
+        public,_=self.load()
+        sid,_=self.hub.session_create(self.owner["id"])
+        private,_=self.load(cookie=sid)
+        for page in (public,private):
+            for cls in ('app-shell','hub-sidebar','hub-content','card quick-installer',
+                        'install-command-area main-command','advanced-block'):
+                self.assertIn('class="'+cls+'"',page)
+            self.assertIn('/downloads/asc-remote-hub-android.apk',page)
+        self.assertIn('class="hub-app hub-guest"',public)
+        self.assertNotIn('id="install-create-pair"',public)
+        self.assertNotIn('id="install-qr"',public)
+        self.assertIn('id="install-create-pair"',private)
+        self.assertIn('id="auth-form"',public)
+
     def test_member_html_has_no_auth_form_in_response_bytes(self):
         sid,csrf=self.hub.session_create(self.owner["id"])
         page,headers=self.load(cookie=sid)

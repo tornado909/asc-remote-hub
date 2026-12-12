@@ -109,7 +109,7 @@ button.text-link:hover{text-decoration:underline}
 .install-dependencies a{color:#9ecdfb;text-decoration:underline}
 
 
-/* Account workspace: utilitarian, restrained and independent of public auth UI. */
+/* Shared hub workspace for guests and signed-in accounts. */
 body.hub-app {
   --bg: #0e1216;
   --surface: #171d23;
@@ -651,3 +651,20 @@ body.hub-app {
 @media (prefers-reduced-motion: reduce) {
   .hub-app *, .hub-app *::before, .hub-app *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+.pair-qr-block{display:flex;align-items:center;gap:24px;margin:0 0 18px;padding:16px;border:1px solid var(--border,#34445f);border-radius:12px;background:#11171d}
+.pair-qr-block[hidden]{display:none}
+.pair-qr-block canvas{display:block;width:min(250px,100%);height:auto;flex-shrink:0;image-rendering:pixelated;border-radius:6px;background:#fff}
+.pair-qr-block p{margin:8px 0 0}
+@media(max-width:620px){.pair-qr-block{flex-direction:column;align-items:flex-start;gap:14px}}
+
+/* Public account view: use the same shell and installer as the dashboard. */
+.hub-guest #welcome { display:block; padding:0; }
+.hub-guest #connect { margin-top:36px; }
+.hub-guest .hub-view { scroll-margin-top:24px; }
+.hub-guest .guest-auth { max-width:440px; }
+.hub-guest .guest-auth .install-switch { display:flex; }
+.hub-guest .guest-auth .install-os { flex:1; }
+.hub-guest .guest-auth input { background:#11181e; border-color:var(--border); border-radius:7px; padding:10px 12px; }
+.hub-guest .guest-auth label { font-size:13px; font-weight:600; }
+@media(max-width:700px){.hub-guest .hub-view { scroll-margin-top:110px; }}

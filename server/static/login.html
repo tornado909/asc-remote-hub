@@ -1,71 +1,92 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ASC Remote Hub</title><link rel="icon" href="/static/brand-mark.png" type="image/png"><link rel="alternate icon" href="/favicon.ico" type="image/x-icon"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/static/style.css"></head><body>
-<header><div class="brand"><img class="brand-icon" src="/static/brand-mark.png" width="32" height="32" alt=""> ASC Remote Hub</div><div id="userbar"></div></header>
-<main>
-<section class="card quick-installer" id="quick-installer">
-  <div class="install-heading">
-    <div>
-      <div class="eyebrow">Подключение нового компьютера</div>
-      <h2>Подключите Windows или Linux одной командой</h2>
-      <p class="sub">Установщик с нашего сервера проверит пакет, попросит код привязки и настроит автозапуск. Без платного туннеля.</p>
-    </div>
-    <div class="install-brand">ASC Remote Hub</div>
-  </div>
-  <div class="install-steps" aria-label="Этапы подключения">
-    <span><b>1</b> Скопировать команду</span>
-    <span><b>2</b> Запустить в терминале</span>
-    <span><b>3</b> Ввести код привязки</span>
-  </div>
-  <div class="install-controls">
-    <div class="install-switch" role="group" aria-label="Операционная система">
-      <button type="button" id="install-win" class="install-os active" aria-pressed="true">Windows</button>
-      <button type="button" id="install-linux" class="install-os" aria-pressed="false">Linux</button>
-    </div>
-    <a class="install-doc" href="/downloads/asc-remote-hub-agent-1.1.9.tar.gz" download>Скачать исходники агента ↗</a>
-  </div>
-  <div class="install-command-area">
-    <div class="install-command-text"><span class="install-prompt">&gt;</span><code id="install-command">Команда появится здесь</code></div>
-    <button type="button" class="primary" id="install-copy">Скопировать команду</button>
-  </div>
-  <p class="sub" id="install-platform-hint">Вставьте команду в PowerShell или терминал Windows.</p>
-  <div class="install-dependencies">
-    <b>Нет Node.js или Python?</b>
-    <p class="sub" id="install-deps-hint">Сначала установите зависимости. Действующая установка агента и привязка не затрагиваются.</p>
-    <div class="install-command-area"><code id="install-deps-command">Команда проверки зависимостей</code><button type="button" class="outline" id="install-deps-copy">Скопировать зависимости</button></div>
-    <p class="sub">Также можно <a href="/bootstrap.ps1" id="install-bootstrap-script" download>скачать автоматический установщик</a>, проверить его текст и запустить локально. Он установит недостающие компоненты и запустит подключение. Для Linux npm/npx не требуются. При установке пакетов могут потребоваться права администратора.</p>
-    <p class="sub" id="install-bootstrap-run-hint">После скачивания запустите файл в PowerShell.</p>
-  </div>
-  <p class="sub">Windows: для проверки CLI используйте <code>--dry-run</code>. Linux: для проверки скачанного bootstrap-скрипта используйте <code>--check</code>, для проверки пакета и окружения <code>--cli-dry-run</code>. Сам агент работает на Python без Node.js.</p>
-  <div class="install-pair-steps">
-
-    <div id="install-pair-display" hidden>
-      <p class="sub">Вставьте код в терминал. Он действителен 10 минут; никому его не передавайте.</p>
-      <div class="install-pair-code"><code id="install-pair-code"></code><button type="button" class="outline" id="install-copy-pair">Скопировать код</button></div>
-    </div>
-    <p id="install-auth-hint" class="sub">Чтобы получить код привязки, зарегистрируйтесь или войдите в свой аккаунт ниже.</p>
-    <p id="install-notice" class="notice" role="status"></p>
-  </div>
-</section>
-<section class="card manage-agent" id="manage-agent">
- <h2>Отвязать или удалить ASC Remote Hub</h2>
- <p class="sub">Выполните команду <b>на том компьютере</b>, где установлен агент (Windows PowerShell или Linux). Сайт не удаляет программы удалённо.</p>
- <div class="manage-commands">
-  <div class="manage-operation"><b>Отвязать устройство</b><p class="sub">Отозвать его ключ на текущем хабе, остановить автозапуск и удалить локальную привязку. Приложение останется для подключения к другому хабу.</p>
-   <div class="install-command-area"><code id="manage-unpair-command"></code><button class="outline" id="manage-unpair-copy" type="button">Скопировать</button></div>
-  </div>
-  <div class="manage-operation"><b>Удалить агент</b><p class="sub">Отозвать привязку, остановить агент и удалить установку, настройки и журналы текущего пользователя. Остальные программы и устройства не затрагиваются.</p>
-   <div class="install-command-area"><code id="manage-uninstall-command"></code><button class="outline" id="manage-uninstall-copy" type="button">Скопировать</button></div>
-  </div>
- </div>
- <p class="sub">Обе операции запросят локальное подтверждение. Если старый хаб недоступен, добавьте <code>--local-only</code>. Тогда не забудьте отдельно отозвать устройство на старом сервере. Для просмотра плана используйте <code>--dry-run</code>.</p>
- <p class="notice" id="manage-notice" role="status"></p>
-</section>
-<section id="welcome"><div class="intro"><div class="eyebrow">Подключение своих компьютеров к ChatGPT, Cursor и другим MCP-клиентам</div>
-<h1>Твои устройства.<br>Твоя учётная запись.</h1>
-<p>Без платы за отдельные команды. Каждый пользователь видит только свои устройства и статистику.</p></div>
-<div class="auth card"><nav><button class="tab active" id="tab-login">Войти</button><button class="tab" id="tab-register">Регистрация</button></nav>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0d1016">
+  <title>ASC Remote Hub</title>
+  <link rel="icon" href="/static/brand-mark.png" type="image/png">
+  <link rel="alternate icon" href="/favicon.ico" type="image/x-icon">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="hub-app hub-guest">
+<div class="app-shell">
+  <aside class="hub-sidebar" aria-label="Главная навигация">
+    <a class="hub-logo" href="/" aria-label="ASC Remote Hub">
+      <img src="/static/brand-mark.png" width="30" height="30" alt="">
+      <span><strong>ASC Remote Hub</strong></span>
+    </a>
+    <nav class="hub-navigation" aria-label="Разделы">
+      <a href="#welcome" class="hub-nav" id="guest-nav-login">Аккаунт</a>
+      <a href="#connect" class="hub-nav" id="guest-nav-connect">Подключение</a>
+    </nav>
+  </aside>
+  <main class="hub-content">
+    <section class="hub-view" id="welcome" aria-labelledby="guest-heading">
+      <div class="view-heading"><div><h1 id="guest-heading">Аккаунт</h1><p>Войдите или зарегистрируйтесь для подключения устройств.</p></div></div>
+      <div class="card auth guest-auth"><nav class="install-switch" aria-label="Вход или регистрация"><button type="button" class="install-os active" id="tab-login">Войти</button><button type="button" class="install-os" id="tab-register">Регистрация</button></nav>
 <form id="auth-form"><label>Email<input id="auth-email" type="email" required autocomplete="username" placeholder="you@example.com"></label>
 <label>Пароль<input id="auth-password" type="password" required minlength="12" autocomplete="current-password" placeholder="Не менее 12 символов"></label>
-<button class="primary" id="auth-submit" type="submit">Войти</button><p id="auth-notice" class="notice"></p></form></div></section>
-</main><footer>ASC Remote Hub — ваши устройства под вашим контролем</footer><script src="/static/common.js" defer></script><script src="/static/auth.js" defer></script></body></html>
+<button class="primary" id="auth-submit" type="submit">Войти</button><p id="auth-notice" class="notice" role="status" aria-live="polite"></p></form></div>
+    </section>
+    <section class="hub-view" id="connect" aria-labelledby="connect-heading">
+      <div class="view-heading"><div><h1 id="connect-heading">Добавить устройство</h1><p>Подключите компьютер или Android-устройство.</p></div></div>
+      <section class="card quick-installer" id="quick-installer">
+        <div class="install-controls">
+          <div class="install-switch" role="group" aria-label="Выбор системы">
+            <button type="button" id="install-win" class="install-os active" aria-pressed="true">Windows</button>
+            <button type="button" id="install-linux" class="install-os" aria-pressed="false">Linux</button>
+          </div>
+          <a class="install-doc" href="/downloads/asc-remote-hub-android.apk" download>Android APK ↓</a>
+          <a class="install-doc" href="/downloads/asc-remote-hub-agent-1.2.1.tar.gz" download>Исходники агента ↗</a>
+        </div>
+        <div class="install-command-area main-command">
+          <div class="install-command-text"><span class="install-prompt" aria-hidden="true">&gt;</span><code id="install-command">Команда установки</code></div>
+          <button class="primary" type="button" id="install-copy">Скопировать команду</button>
+        </div>
+        <p class="sub" id="install-platform-hint">Вставьте команду в PowerShell.</p>
+        <div class="connect-divider"></div>
+        <div class="pair-action-row">
+          <div><b>Код привязки</b><small>Доступен после входа в аккаунт</small></div>
+          <a class="quiet-link" href="#welcome">Войти или зарегистрироваться</a>
+        </div>
+        <p id="install-notice" class="notice" role="status" aria-live="polite"></p>
+      </section>
+
+      <details class="advanced-block" id="install-advanced">
+        <summary><span class="advanced-label"><strong>Дополнительная установка</strong><small>Если нет Node.js или Python</small></span></summary>
+        <div class="advanced-content install-dependencies">
+          <p class="sub" id="install-deps-hint">Установка отсутствующих зависимостей.</p>
+          <div class="install-command-area">
+            <code id="install-deps-command">Команда установки зависимостей</code>
+            <button class="outline" type="button" id="install-deps-copy">Скопировать</button>
+          </div>
+          <p class="sub">Можно также <a href="/bootstrap.ps1" id="install-bootstrap-script" download>скачать автоматический установщик</a> и запустить его локально.</p>
+          <p class="sub" id="install-bootstrap-run-hint"></p>
+          <p class="sub">Windows: проверка CLI <code>--dry-run</code>. Linux: <code>--check</code> или <code>--cli-dry-run</code>.</p>
+        </div>
+      </details>
+
+      <details class="advanced-block" id="manage-agent">
+        <summary><span class="advanced-label"><strong>Обслуживание агента</strong><small>Отвязка и удаление</small></span></summary>
+        <div class="advanced-content">
+          <p class="sub">Команды выполняются локально на компьютере с агентом. На сайте программы не удаляются.</p>
+          <div class="manage-commands">
+            <div class="manage-operation"><b>Отвязать устройство</b>
+              <div class="install-command-area"><code id="manage-unpair-command"></code><button id="manage-unpair-copy" type="button" class="outline">Копировать</button></div>
+            </div>
+            <div class="manage-operation"><b>Удалить агент</b>
+              <div class="install-command-area"><code id="manage-uninstall-command"></code><button id="manage-uninstall-copy" type="button" class="outline">Копировать</button></div>
+            </div>
+          </div>
+          <p class="sub">Обе операции требуют локального подтверждения. Для неподключённого старого хаба предусмотрен <code>--local-only</code>. При этом отзовите устройство на старом сервере отдельно. Для просмотра плана используйте <code>--dry-run</code>.</p>
+          <p class="notice" id="manage-notice" role="status"></p>
+        </div>
+      </details>
+    </section>
+  </main>
+</div>
+<script src="/static/common.js" defer></script>
+<script src="/static/auth.js" defer></script>
+</body></html>

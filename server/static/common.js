@@ -75,15 +75,40 @@ $('install-deps-copy').addEventListener('click',()=>copyInstallValue(
   'Команда проверки и установки зависимостей скопирована. Затем запустите основную команду подключения.'));
 if($('install-copy-pair')) $('install-copy-pair').addEventListener('click',()=>copyInstallValue(
   $('install-pair-code').textContent,'Код скопирован. Вставьте его в установщик.'));
+let pairExpiryTimer=null;
+function clearPairDisplay(){
+  if(pairExpiryTimer!==null){clearTimeout(pairExpiryTimer);pairExpiryTimer=null;}
+  const block=$('install-qr-block'),canvas=$('install-qr');
+  if(block)block.hidden=true;
+  if(canvas&&typeof canvas.getContext==='function')canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
+  if($('install-pair-display'))$('install-pair-display').hidden=true;
+  if($('install-pair-code'))text('install-pair-code','');
+}
+function renderPairQr(x){
+  const block=$('install-qr-block'),canvas=$('install-qr');
+  if(!block||!canvas||typeof canvas.getContext!=='function'||typeof qrcode!=='function')return;
+  const hub=new URL(x.hub_url||location.origin);
+  if(hub.protocol!=='https:')return;
+  const payload=JSON.stringify({type:'asc-remote-hub-pair',v:1,server:hub.origin,code:x.pairing_code});
+  const qr=qrcode(0,'M');qr.addData(payload,'Byte');qr.make();
+  const n=qr.getModuleCount(),scale=Math.max(1,Math.floor(280/(n+8))),size=(n+8)*scale;
+  canvas.width=canvas.height=size;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,size,size);ctx.fillStyle='#000000';
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(qr.isDark(r,c))ctx.fillRect((c+4)*scale,(r+4)*scale,scale,scale);
+  block.hidden=false;
+}
 async function issuePairCode(){
   const button=$('install-create-pair');
   if(button)button.disabled=true;
+  clearPairDisplay();
   try{
     const x=await api('/api/devices/pair',{method:'POST',body:'{}'});
     if($('pair-code')) text('pair-code',x.pairing_code);
     if($('pairing')) $('pairing').hidden=false;
     text('install-pair-code',x.pairing_code);
     $('install-pair-display').hidden=false;
+    try{renderPairQr(x);}catch(e){/* Manual code remains available. */}
+    if(typeof setTimeout==='function')pairExpiryTimer=setTimeout(()=>{clearPairDisplay();notice('install-notice','Срок действия кода истёк. Получите новый.');},(x.expires_in||600)*1000);
     notice('install-notice','Код получен, действителен 10 минут.');
   }catch(err){
     notice('install-notice','Не удалось получить код: '+err.message);

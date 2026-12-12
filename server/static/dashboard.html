@@ -59,7 +59,7 @@
     </section>
 
     <section class="hub-view" id="view-connect" aria-labelledby="connect-heading" hidden>
-      <div class="view-heading"><div><h1 id="connect-heading">Добавить устройство</h1><p>Запустите команду на нужном компьютере и введите код.</p></div></div>
+      <div class="view-heading"><div><h1 id="connect-heading">Добавить устройство</h1><p>Подключите компьютер или Android-устройство.</p></div></div>
       <section class="card quick-installer" id="quick-installer">
         <div class="install-controls">
           <div class="install-switch" role="group" aria-label="Выбор системы">
@@ -67,7 +67,7 @@
             <button type="button" id="install-linux" class="install-os" aria-pressed="false">Linux</button>
           </div>
           <a class="install-doc" href="/downloads/asc-remote-hub-android.apk" download>Android APK ↓</a>
-          <a class="install-doc" href="/downloads/asc-remote-hub-agent-1.1.9.tar.gz" download>Исходники агента ↗</a>
+          <a class="install-doc" href="/downloads/asc-remote-hub-agent-1.2.1.tar.gz" download>Исходники агента ↗</a>
         </div>
         <div class="install-command-area main-command">
           <div class="install-command-text"><span class="install-prompt" aria-hidden="true">&gt;</span><code id="install-command">Команда установки</code></div>
@@ -80,6 +80,10 @@
             <button type="button" class="outline" id="install-create-pair">Получить код</button>
           </div>
           <div id="install-pair-display" hidden>
+            <div id="install-qr-block" class="pair-qr-block" hidden>
+              <canvas id="install-qr" width="240" height="240" role="img" aria-label="QR-код привязки Android"></canvas>
+              <div><b>Подключение Android</b><p class="sub">Откройте ASC Remote Hub на телефоне, нажмите «Сканировать QR-код» и подтвердите подключение.</p><p class="sub">QR-код одноразовый, не передавайте его другим людям.</p></div>
+            </div>
             <div class="install-pair-code"><code id="install-pair-code"></code><button type="button" class="outline" id="install-copy-pair">Копировать</button></div>
             <p class="sub">Введите код в терминале или Android-приложении. Никому не передавайте его.</p>
           </div>
@@ -186,6 +190,7 @@
     <p class="notice hub-global-notice" id="panel-notice" role="status" aria-live="polite"></p>
   </main>
 </div>
+<script src="/static/qrcode.js" defer></script>
 <script src="/static/common.js" defer></script>
 <script src="/static/dashboard.js" defer></script>
 </body>

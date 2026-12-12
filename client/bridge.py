@@ -23,11 +23,11 @@ import subprocess
 import sys
 import time
 from urllib.error import HTTPError,URLError
-from urllib.request import Request,urlopen
+from urllib.request import Request,build_opener,HTTPRedirectHandler,HTTPSHandler
 from urllib.parse import urlparse
 from asc_remote_commander import Agent
 
-VERSION="1.1.9"
+VERSION="1.2.1"
 
 
 def default_config() -> Path:
@@ -51,7 +51,9 @@ def request(hub: str, path: str, data: dict, token: str="", device_id: str="", t
         headers["Authorization"]="Bearer "+token
         headers["X-ASC-Device"]=device_id
     req=Request(hub.rstrip("/")+path,raw,headers,method="POST")
-    with urlopen(req,timeout=timeout,context=ssl.create_default_context()) as resp:
+    class NoRedirect(HTTPRedirectHandler):
+        def redirect_request(self,*args,**kwargs):return None
+    with build_opener(NoRedirect(),HTTPSHandler(context=ssl.create_default_context())).open(req,timeout=timeout) as resp:
         result=json.loads(resp.read(10*1024*1024))
     if not isinstance(result,dict):
         raise ValueError("Invalid hub response")
@@ -352,7 +354,8 @@ def execute_agent_job(agent, tool: str, args: dict,
         lock.release()
 
 
-def run(args):
+def run_single(args):
+    worker_args=args
     config_path=Path(args.config).expanduser().resolve()
     with exclusive_agent_lock(config_path):
         conf,token,agent=load_config(config_path)
@@ -373,7 +376,7 @@ def run(args):
                 return
             with marker_lock:
                 now=time.monotonic()
-                if now-last_marker>=5 and record_connected_marker(did):
+                if now-last_marker>=5 and (record_connected_marker(did,directory=Path(args.marker_dir)) if getattr(args,"marker_dir",None) else record_connected_marker(did)):
                     last_marker=now
         def send_hello():
             reply=request(hub,"/agent/hello",hello,token,did,timeout=9)
@@ -395,7 +398,19 @@ def run(args):
             deadline=(time.monotonic()+max(0,float(ttl)-2)
                       if isinstance(ttl,(int,float)) and not isinstance(ttl,bool)
                       else None)
-            result=execute_agent_job(agent,tool,args,mutation_lock,gui_lock,deadline)
+            shared=getattr(worker_args,"shared_lock",None)
+            if shared and tool not in READ_ONLY_JOBS:
+                while True:
+                    if deadline is not None and time.monotonic()>=deadline:
+                        result={"content":[{"type":"text","text":"ExpiredBeforeExecution: shared device busy"}],"isError":True};break
+                    try:
+                        with exclusive_agent_lock(Path(shared)):
+                            result=execute_agent_job(agent,tool,args,mutation_lock,gui_lock,deadline)
+                        break
+                    except RuntimeError as exc:
+                        if "already running" not in str(exc):raise
+                        time.sleep(0.1)
+            else:result=execute_agent_job(agent,tool,args,mutation_lock,gui_lock,deadline)
             for attempt in range(3):
                 try:
                     request(hub,"/agent/result",{"id":job_id,"result":result},
@@ -474,6 +489,10 @@ def run(args):
             stopped.set()
             heart.join(timeout=2)
 
+def run(args):
+    from multi_hub import supervise
+    return supervise(args)
+
 def check_existing(args):
     """Validate local configuration without printing device credentials."""
     cfg, _token, _agent = load_config(Path(args.config).expanduser().resolve())
@@ -481,7 +500,8 @@ def check_existing(args):
     print("Hub:", cfg["hub_url"])
 
 def main():
-    ap=argparse.ArgumentParser(description="ASC Remote Hub outbound device agent")
+    ap=argparse.ArgumentParser(description="ASC Remote Hub outbound device agent",formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("--version",action="version",version="ASC Remote Hub "+VERSION+"\nhttps://github.com/tornado909/asc-remote-hub")
     sub=ap.add_subparsers(dest="action",required=True)
     en=sub.add_parser("enroll",help="Pair a computer with a user's hub account")
     en.add_argument("--hub",required=True)
@@ -496,8 +516,15 @@ def main():
     check.add_argument("--config",default=str(default_config()))
     start=sub.add_parser("run",help="Start persistent outbound-only polling")
     start.add_argument("--config",default=str(default_config()))
+    single=sub.add_parser("run-single",help=argparse.SUPPRESS)
+    single.add_argument("--config",default=str(default_config()))
+    single.add_argument("--shared-lock")
+    single.add_argument("--marker-dir")
+    import multi_hub
+    multi_hub.configure_parser(sub,default_config())
     args=ap.parse_args()
-    (enroll if args.action=="enroll" else (check_existing if args.action=="check" else run))(args)
+    actions={"enroll":enroll,"check":check_existing,"run":multi_hub.supervise,"run-single":run_single,"hub":multi_hub.command}
+    actions[args.action](args)
 
 if __name__=="__main__":
     main()

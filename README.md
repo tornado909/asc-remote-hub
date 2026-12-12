@@ -78,9 +78,11 @@ docker compose --profile public up -d --build
 
 The `ASC_HUB_URL` value controls OAuth discovery, callback links, downloadable agent packages and the command displayed on your hub website. **No source-code editing is needed to change the domain.** See [deployment details](docs/DEPLOYMENT.md).
 
-## Connect an Android device (0.4.0)
+Desktop agent: **1.2.1**. Android agent: **0.6.2**.
 
-Android 11 or newer, no root or ADB required. Download the signed APK from your own hub at `/downloads/asc-remote-hub-android.apk`. Enable the requested permissions, enter your own HTTPS server address and a one-time pairing code from its dashboard. The agent supports semantic UI actions, real touchscreen gestures (including multitouch), app launching and shared-storage file operations. The screen must be on and unlocked for UI control. [Android setup and limitations](docs/ANDROID.md).
+## Connect an Android device (0.6.2)
+
+Android 11 or newer, no root or ADB required. Download the signed APK from your own hub at `/downloads/asc-remote-hub-android.apk`. Enable the requested permissions, enter your own HTTPS server address and a one-time pairing code from its dashboard. The agent supports semantic UI actions, real touchscreen gestures (including multitouch), app launching and shared-storage file operations. The screen must be on and unlocked for UI control. QR pairing, multiple hubs and built-in update checks are supported. On Linux, use `remote-hub --version` and `remote-hub hub list`. [Android setup and limitations](docs/ANDROID.md).
 
 ## Connect a computer
 

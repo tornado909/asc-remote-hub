@@ -54,3 +54,32 @@ class AndroidAgentTests(unittest.TestCase):
   self.assertEqual(set(schema['required']),{'device','snapshot','strokes'})
   self.assertEqual(schema['properties']['strokes']['maxItems'],5)
   self.assertEqual(schema['properties']['strokes']['items']['properties']['points']['maxItems'],64)
+
+ def test_update_distribution(self):
+  import hashlib
+  from http.server import ThreadingHTTPServer
+  from urllib.request import urlopen
+  from hub import Handler
+  import xml.etree.ElementTree as ET
+  ns='{http://schemas.android.com/apk/res/android}'
+  manifest=ET.parse(ROOT/'android/AndroidManifest.xml').getroot()
+  provider=manifest.find('application/provider')
+  self.assertEqual(provider.get(ns+'exported'),'false')
+  self.assertEqual(provider.get(ns+'grantUriPermissions'),'true')
+  with tempfile.TemporaryDirectory() as tmp:
+   server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+   base='http://127.0.0.1:'+str(server.server_port)
+   server.hub=Hub(base_url=base,data_dir=tmp,test_mode=True)
+   t=threading.Thread(target=server.serve_forever,daemon=True);t.start()
+   try:
+    with urlopen(base+'/downloads/asc-remote-hub-android.json',timeout=5) as response:
+     self.assertEqual(response.headers.get('Cache-Control'),'no-store')
+     meta=json.load(response)
+    with urlopen(base+'/downloads/asc-remote-hub-android.apk',timeout=5) as response:
+     apk=response.read()
+    self.assertEqual(meta['sha256'],hashlib.sha256(apk).hexdigest())
+    self.assertEqual(meta['size'],len(apk))
+    self.assertEqual(meta['version_code'],int(manifest.get(ns+'versionCode')))
+    self.assertEqual(meta['version'],manifest.get(ns+'versionName'))
+   finally:
+    server.shutdown();server.server_close();t.join(3)

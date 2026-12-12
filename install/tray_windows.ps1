@@ -68,6 +68,8 @@ $script:Tray.Text = 'ASC Remote Hub Agent'
 $Menu = New-Object System.Windows.Forms.ContextMenuStrip
 $OpenItem = $Menu.Items.Add('Открыть хаб')
 $RestartItem = $Menu.Items.Add('Перезапустить агент')
+$AddHubItem = $Menu.Items.Add('Добавить хаб')
+$ListHubItem = $Menu.Items.Add('Хабы')
 $Menu.Items.Add('-') | Out-Null
 $UnpairItem = $Menu.Items.Add('Отвязать от хаба...')
 $UninstallItem = $Menu.Items.Add('Удалить ASC Remote Hub...')
@@ -80,6 +82,7 @@ $GameCaptureItem = New-Object System.Windows.Forms.ToolStripMenuItem('Разре
 [void]$GameMenu.DropDownItems.Add($GameGpuTestItem)
 [void]$GameMenu.DropDownItems.Add($GameCaptureItem)
 $Menu.Items.Add('-') | Out-Null
+$AboutItem = $Menu.Items.Add('Сведения')
 $ExitItem = $Menu.Items.Add('Выход')
 $script:Tray.ContextMenuStrip = $Menu
 
@@ -94,6 +97,17 @@ function Set-TrayStatus {
 function Refresh-AgentStatus {
     $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() / 1000.0
     $started = ([DateTimeOffset]$script:LastLaunch).ToUnixTimeMilliseconds() / 1000.0
+    try {
+        $hubsReport=Get-Content -LiteralPath (Join-Path $Logs 'hubs.status.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ([double]$hubsReport.updated_at -ge ($started - 1.0) -and ($now-[double]$hubsReport.updated_at) -le 10) {
+            $hubs=@($hubsReport.hubs)
+            if($hubs.Count -ne 1 -or ($hubs.Count -eq 1 -and $hubs[0].hub -ne $script:HubUrl)){
+                $connected=@($hubs | Where-Object {$_.state -eq 'online'}).Count
+                Set-TrayStatus ("Хабы: {0}/{1}" -f $connected,$hubs.Count)
+                return
+            }
+        }
+    } catch {}
     try {
         $report = Get-Content -LiteralPath $script:ReadyPath -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
         $age = $now - [double]$report.connected_at
@@ -144,6 +158,46 @@ function Stop-AgentWorker {
     try { $Process.Dispose() } catch {}
 }
 
+function Open-HubCommand {
+    param([string]$Operation)
+    $qPy=$Python.Replace("'","''")
+    $qWorker=$Worker.Replace("'","''")
+    $extra=if($Operation -eq "add"){" --interactive"}else{""}
+    $command="& '$qPy' '$qWorker' hub $Operation$extra"
+    $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
+    Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-NoExit','-EncodedCommand',$encoded)
+}
+$AddHubItem.add_Click({ Open-HubCommand 'add' })
+$ListHubItem.add_Click({ Open-HubCommand 'list' })
+$AboutItem.add_Click({
+    $version = @(& $Python $Worker --version 2>$null)
+    $form = New-Object System.Windows.Forms.Form
+    $form.Text = 'ASC Remote Hub'
+    $form.ClientSize = New-Object System.Drawing.Size(410,140)
+    $form.StartPosition = 'CenterScreen'
+    $form.FormBorderStyle = 'FixedDialog'
+    $form.MaximizeBox = $false
+    $form.MinimizeBox = $false
+    if($script:TrayIconResource){$form.Icon=$script:TrayIconResource}
+    $label = New-Object System.Windows.Forms.Label
+    $label.AutoSize=$true
+    $label.Location=New-Object System.Drawing.Point(18,22)
+    $label.Text=if($LASTEXITCODE -eq 0 -and $version.Count -gt 0){[string]$version[0]}else{'ASC Remote Hub'}
+    $link=New-Object System.Windows.Forms.LinkLabel
+    $link.AutoSize=$true
+    $link.Location=New-Object System.Drawing.Point(18,55)
+    $link.Text='github.com/tornado909/asc-remote-hub'
+    $link.add_LinkClicked({Start-Process 'https://github.com/tornado909/asc-remote-hub'})
+    $close=New-Object System.Windows.Forms.Button
+    $close.Text='Закрыть'
+    $close.Location=New-Object System.Drawing.Point(300,95)
+    $close.Size=New-Object System.Drawing.Size(90,28)
+    $close.DialogResult=[System.Windows.Forms.DialogResult]::OK
+    $form.AcceptButton=$close
+    $form.CancelButton=$close
+    $form.Controls.AddRange(@($label,$link,$close))
+    try{[void]$form.ShowDialog()}finally{$form.Dispose()}
+})
 $OpenItem.add_Click({ Start-Process $script:HubUrl })
 $RestartItem.add_Click({
     Stop-AgentWorker
@@ -157,8 +211,16 @@ $RestartItem.add_Click({
 function Invoke-LocalLifecycle {
     param([ValidateSet('unpair','uninstall')][string]$Action)
     $delete = $Action -eq 'uninstall'
+    if (-not $delete -and (Test-Path (Join-Path (Split-Path -Parent $Config) 'hubs'))) {
+        $qPy=$Python.Replace("'","''")
+        $qWorker=$Worker.Replace("'","''")
+        $command="& '$qPy' '$qWorker' hub list; & '$qPy' '$qWorker' hub remove"
+        $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
+        Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile','-NoExit','-EncodedCommand',$encoded)
+        return
+    }
     $question = if ($delete) {
-        'Удалить ASC Remote Hub с этого компьютера? Будут отозвана привязка, отключён автозапуск и удалены файлы агента.'
+        'Удалить ASC Remote Hub? Будут отозваны все привязки и удалены файлы агента.'
     } else {
         'Отвязать этот компьютер от текущего хаба? Агент будет остановлен, но приложение останется установленным.'
     }

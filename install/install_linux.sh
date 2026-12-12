@@ -56,7 +56,8 @@ if (( IS_ROOT ));then
         "$BASE" "$PYTHON" "$BASE/client/bridge.py" "$CONFIG" > "$SERVICE"
     chmod 644 "$SERVICE"
     systemctl daemon-reload
-    systemctl enable --now asc-remote-hub-agent.service
+    systemctl enable asc-remote-hub-agent.service
+    systemctl restart asc-remote-hub-agent.service
     echo 'Root agent started: systemctl status asc-remote-hub-agent.service'
 else
     mkdir -p "$HOME/.config/systemd/user"
@@ -66,6 +67,27 @@ else
     export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
     export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
     systemctl --user daemon-reload
-    systemctl --user enable --now asc-remote-hub-agent.service
+    systemctl --user enable asc-remote-hub-agent.service
+    systemctl --user restart asc-remote-hub-agent.service
     echo 'Agent started: systemctl --user status asc-remote-hub-agent.service'
+fi
+
+# User-local command; never replace a command owned by another application.
+if (( IS_ROOT ));then
+    BIN_DIR=/usr/local/bin
+else
+    BIN_DIR="$HOME/.local/bin"
+fi
+mkdir -p "$BIN_DIR"
+COMMAND="$BIN_DIR/remote-hub"
+chmod 755 "$BASE/install/remote-hub"
+if [[ -L "$COMMAND" && "$(readlink -- "$COMMAND")" == "$BASE/install/remote-hub" ]];then
+    :
+elif [[ -e "$COMMAND" || -L "$COMMAND" ]];then
+    echo "Command already exists: $COMMAND (not replaced)"
+else
+    ln -s -- "$BASE/install/remote-hub" "$COMMAND"
+fi
+if ! command -v remote-hub >/dev/null 2>&1;then
+    echo "CLI: $COMMAND --version"
 fi

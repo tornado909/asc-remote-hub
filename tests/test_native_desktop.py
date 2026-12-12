@@ -141,6 +141,34 @@ class NativeDesktopTests(unittest.TestCase):
                 self.native.get({"ref":"@sabc123:e7"})
             self.assertNotIn("private",str(cm.exception))
 
+    def test_actionability_and_focus_reasons_are_preserved_without_private_details(self):
+        for error,reason in (
+            ({"code":"ACTION_FAILED","message":"private window text","details":{"checks":[{"check":"visible","status":"fail","reason":"live offscreen state is true"}]}},"TARGET_OFFSCREEN"),
+            ({"code":"ACTION_FAILED","message":"Target window did not become foreground before headed delivery","details":{"physical_delivery_started":False}},"FOREGROUND_NOT_GRANTED"),
+        ):
+            error["disposition"]={"delivery":"not_delivered","retry":"safe"}
+            with mock.patch("asc_desktop_native.subprocess.run",return_value=self.response({"ok":False,"error":error},returncode=1)):
+                with self.assertRaises(NativeDesktopError) as cm:
+                    self.native.act({"ref":"@sabc123:e4","action":"click"})
+            parsed=json.loads(str(cm.exception))
+            self.assertEqual(parsed["reason"],reason)
+            self.assertEqual(parsed["disposition"],error["disposition"])
+            self.assertNotIn("private",str(cm.exception))
+
+    def test_input_failure_reasons_do_not_claim_success_or_retry(self):
+        for error,reason in (
+            ({"code":"ACTION_FAILED","details":{"kind":"post_action_verification","post_state":{"value":"secret"}},"disposition":{"delivery":"delivered_unverified","retry":"unsafe"}},"POSTCONDITION_MISMATCH"),
+            ({"code":"POLICY_DENIED","details":{"checks":[{"check":"supported_action","status":"fail","reason":"semantic action is unavailable and focus fallback is denied"}]},"disposition":{"delivery":"not_delivered","retry":"safe"}},"FOCUS_INPUT_REQUIRED"),
+        ):
+            with mock.patch("asc_desktop_native.subprocess.run",return_value=self.response({"ok":False,"error":error},returncode=1)) as run:
+                with self.assertRaises(NativeDesktopError) as cm:
+                    self.native.act({"ref":"@sabc123:e4","action":"set-value","value":"test"})
+            parsed=json.loads(str(cm.exception))
+            self.assertEqual(parsed["reason"],reason)
+            self.assertEqual(parsed["disposition"],error["disposition"])
+            self.assertNotIn("secret",str(cm.exception))
+            run.assert_called_once()
+
     def test_giant_output_refused(self):
         fake=types.SimpleNamespace(stdout=b"x"*(MAX_OUTPUT_BYTES+1),stderr=b"",returncode=0)
         with mock.patch("asc_desktop_native.subprocess.run",return_value=fake):

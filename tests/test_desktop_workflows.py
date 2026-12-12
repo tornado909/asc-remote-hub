@@ -94,6 +94,33 @@ class WorkflowTests(unittest.TestCase):
             with self.subTest(options=options),self.assertRaises(ValueError):
                 self.engine.window(options)
 
+    def test_explicit_focus_uses_unique_taskbar_button_and_verifies(self):
+        from asc_desktop_native import NativeDesktopError
+        failure=NativeDesktopError("ACTION_FAILED",{"delivery":"not_delivered","retry":"safe"},reason="FOREGROUND_NOT_GRANTED")
+        target={"id":"w-123","app_name":"Editor.exe","process_instance":"instance","is_focused":False}
+        done={**target,"is_focused":True}
+        tree={"data":{"tree":{"children":[{"name":"Editor —1 running window","role":"button","ref_id":"@sabc123:e1","available_actions":["Click"]}]}}}
+        with mock.patch.object(self.engine,"_run",side_effect=failure), mock.patch.object(self.engine,"windows",side_effect=[{"data":[target]},{"data":[target]},{"data":[done]}]), mock.patch.object(self.engine,"snapshot",return_value=tree), mock.patch.object(self.engine,"act",return_value={"ok":True}) as action:
+            result=self.engine.window({"operation":"focus","window_id":"w-123"})
+        self.assertEqual(result["data"]["disposition"]["delivery"],"delivered_verified")
+        self.assertEqual(result["data"]["method"],"taskbar_uia")
+        action.assert_called_once_with({"ref":"@sabc123:e1","action":"click","timeout_ms":4000})
+
+    def test_focus_does_not_click_group_or_retry_uncertain_action(self):
+        from asc_desktop_native import NativeDesktopError
+        failure=NativeDesktopError("ACTION_FAILED",{"delivery":"not_delivered","retry":"safe"},reason="FOREGROUND_NOT_GRANTED")
+        target={"id":"w-123","app_name":"Editor.exe","process_instance":"instance","is_focused":False}
+        for rows in ([target,{**target,"id":"w-456"}],[target]):
+            tree={"data":{"tree":{"children":[{"name":"Editor —2 running windows","role":"button","ref_id":"@sabc123:e1","available_actions":["Click"]}]}}}
+            with mock.patch.object(self.engine,"_run",side_effect=failure), mock.patch.object(self.engine,"windows",return_value={"data":rows}), mock.patch.object(self.engine,"snapshot",return_value=tree), mock.patch.object(self.engine,"act") as action:
+                with self.assertRaises(NativeDesktopError):
+                    self.engine.window({"operation":"focus","window_id":"w-123"})
+                action.assert_not_called()
+        with mock.patch.object(self.engine,"_run",side_effect=NativeDesktopError("ACTION_FAILED",{"delivery":"unknown","retry":"unknown"},reason="FOREGROUND_NOT_GRANTED")),mock.patch.object(self.engine,"_focus_taskbar") as fallback:
+            with self.assertRaises(NativeDesktopError):
+                self.engine.window({"operation":"focus","window_id":"w-123"})
+            fallback.assert_not_called()
+
     def test_wait_modes_are_native_not_sleep(self):
         for mode,args,flag in (
             ("element",{"ref":"@sabc123:e5","predicate":"actionable"},"--element"),
@@ -166,6 +193,12 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(process.call_args.args[0][1],"list-surfaces")
         with self.assertRaises(ValueError):
             self.engine.snapshot({"root":"@sabc:e1","surface":"menu"})
+
+    def test_verify_accepts_empty_but_rejects_missing_value(self):
+        with mock.patch.object(self.engine,"_run",return_value={"ok":True,"data":{"value":""}}):
+            self.assertTrue(self.engine.verify({"ref":"@sabc123:e1","value":""})["matched"])
+            for args in ({"ref":"@sabc123:e1"},{"ref":"@sabc123:e1","value":None}):
+                with self.assertRaises(ValueError):self.engine.verify(args)
 
     def test_secret_verify_does_not_return_field_value(self):
         outputs=[

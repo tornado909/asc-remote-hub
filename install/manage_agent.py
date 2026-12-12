@@ -231,6 +231,7 @@ def owned_directory_remove(target: Path):
 def main():
     ap = argparse.ArgumentParser(description="ASC Remote Hub: отвязка/удаление этого компьютера")
     ap.add_argument("action", choices=("unpair", "uninstall"))
+    ap.add_argument("--hub", help="Target hub for unpair")
     ap.add_argument("--local-only", action="store_true",
                     help="Only local cleanup, without server revocation; revoke on old hub manually")
     ap.add_argument("--yes", action="store_true", help="Confirmed locally by caller or tray dialog")
@@ -263,13 +264,38 @@ def main():
         if entry != word:
             print("Отменено, изменений нет.")
             return
-    revoke_pairing(config, local_only=args.local_only)
+    from multi_hub import profiles, origin, remove
+    active=[item for item in profiles(config) if not item[2].get("removed")]
+    if args.action=="unpair":
+        if args.hub:
+            active_target=[item for item in active if item[1]==origin(args.hub)]
+            if not active_target:raise RuntimeError("Хаб не найден; другие привязки сохранены")
+        elif len(active)>1:
+            raise RuntimeError("Укажите --hub; остальные привязки не будут затронуты")
+        else:active_target=active
+        if len(active)>1 or (active_target and active_target[0][0]!=config):
+            if args.local_only:raise RuntimeError("Используйте hub pause для локального отключения")
+            target=active_target[0]
+            remove(config,target[0],target[2])
+            print("Хаб отвязан. Остальные подключения сохранены.")
+            return
+    if args.action=="uninstall":
+        for p,hub,conf,_ in active:
+            if p!=config and not args.local_only:remove(config,p,conf)
+    if config.is_file() and not json.loads(config.read_text(encoding="utf-8-sig")).get("removed"):
+        revoke_pairing(config, local_only=args.local_only)
+    elif config.is_file():
+        config.unlink()
     if os.name == "nt":
         stop_windows(root)
     else:
         stop_linux(root)
     cleanup_pairing(config, logs)
     if args.action == "uninstall":
+        if os.name != "nt":
+            command=(Path("/usr/local/bin") if os.geteuid()==0 else Path.home()/".local/bin")/"remote-hub"
+            if command.is_symlink() and command.readlink()==root/"install/remote-hub":
+                command.unlink()
         owned_directory_remove(root)
         owned_directory_remove(confdir)
         if logs:

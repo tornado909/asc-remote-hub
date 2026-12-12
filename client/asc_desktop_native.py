@@ -27,14 +27,41 @@ WINDOW_PATTERN = re.compile(r"w-[0-9]+\Z")
 MAX_OUTPUT_BYTES = 600_000
 MAX_NATIVE_TIMEOUT_MS = 25_000
 
+def safe_failure_reason(error:dict) -> str|None:
+    """Expose known engine diagnostics without disclosing window or field text."""
+    if not isinstance(error,dict) or error.get("code") not in ("ACTION_FAILED","POLICY_DENIED"):
+        return None
+    details=error.get("details")
+    if not isinstance(details,dict):
+        details={}
+    if details.get("kind")=="post_action_verification":
+        return "POSTCONDITION_MISMATCH"
+    checks=details.get("checks")
+    if isinstance(checks,list):
+        for check in checks:
+            if not isinstance(check,dict) or check.get("status")!="fail":
+                continue
+            if check.get("check")=="visible" and check.get("reason")=="live offscreen state is true":
+                return "TARGET_OFFSCREEN"
+            if check.get("check")=="enabled":
+                return "TARGET_DISABLED"
+            if check.get("check")=="supported_action" and check.get("reason")=="semantic action is unavailable and focus fallback is denied":
+                return "FOCUS_INPUT_REQUIRED"
+    if (error.get("message")=="Target window did not become foreground before headed delivery"
+            and details.get("physical_delivery_started") is False):
+        return "FOREGROUND_NOT_GRANTED"
+    return None
+
 class NativeDesktopError(RuntimeError):
     """Minimal, machine-readable error; never prints private window content."""
-    def __init__(self,code:str,disposition:dict|None=None,recovery:dict|None=None):
+    def __init__(self,code:str,disposition:dict|None=None,recovery:dict|None=None,reason:str|None=None):
         self.code=code
         self.disposition=disposition or {"delivery":"unknown","retry":"unknown"}
         self.recovery=recovery or None
+        self.reason=reason
         super().__init__(json.dumps({"code":self.code,"disposition":self.disposition,
-                         **({"recovery":self.recovery} if self.recovery else {})},
+                         **({"recovery":self.recovery} if self.recovery else {}),
+                         **({"reason":self.reason} if self.reason else {})},
                          separators=(",",":")))
 
 
@@ -204,7 +231,7 @@ class NativeDesktop(WorkflowMixin):
                 if isinstance(strategy,str) and re.fullmatch(r"[a-z_]{1,40}",strategy):
                     recovery={"strategy":strategy,"requires_fresh_snapshot":
                               safe.get("requires_fresh_snapshot") is True}
-            raise NativeDesktopError(code,disposition,recovery)
+            raise NativeDesktopError(code,disposition,recovery,reason=safe_failure_reason(error))
         if command in ("snapshot","find"):
             self._prune_snapshots(session_id)
         return result

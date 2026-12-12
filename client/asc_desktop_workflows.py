@@ -79,13 +79,74 @@ class WorkflowMixin:
             return self._run("close-app",[app],timeout_ms=15000,session_id=sid)
         raise ValueError("Unknown app operation")
 
+    def _focus_taskbar(self,wid:str,original):
+        """Explicit focus only, using the Windows shell's ordinary taskbar action.
+        Never choose a grouped button, guess a display name or repeat a delivered action.
+        """
+        from asc_desktop_native import NativeDesktopError
+        def windows():
+            data=self.windows({"timeout_ms":3000}).get("data")
+            return data if isinstance(data,list) else []
+        def identify(rows):
+            matches=[w for w in rows if isinstance(w,dict) and w.get("id")==wid]
+            return matches[0] if len(matches)==1 else None
+        rows=windows()
+        target=identify(rows)
+        if not target or not target.get("process_instance") or not target.get("app_name"):
+            raise original
+        if target.get("is_focused") is True:
+            return {"ok":True,"command":"focus-window","data":{"window_id":wid,"disposition":{"delivery":"delivered_verified","retry":"unsafe"}}}
+        app=target["app_name"]
+        if sum(w.get("app_name","").casefold()==app.casefold() for w in rows if isinstance(w,dict))!=1:
+            raise original
+        stem=app[:-4] if app.lower().endswith(".exe") else app
+        # The shell exposes an explicit single-window count in these locales.
+        # Full-string match prevents selecting another app with a similar name.
+        label=re.compile(re.escape(stem)+r"\s*[—–-]\s*1\s+(?:running window|запущенное окно)",re.IGNORECASE)
+        tree=self.snapshot({"surface":"taskbar","interactive_only":True,"compact":True,"max_depth":12,"timeout_ms":4000}).get("data",{}).get("tree",{})
+        candidates=[]
+        pending=[tree]
+        while pending:
+            node=pending.pop()
+            if not isinstance(node,dict):continue
+            if (node.get("role")=="button" and label.fullmatch(node.get("name",""))
+                and "Click" in node.get("available_actions",[]) and not set(node.get("states",[])) & {"disabled","offscreen"}
+                and UI_REF.fullmatch(node.get("ref_id",""))):
+                candidates.append(node["ref_id"])
+            pending.extend(node.get("children",[]))
+        if len(candidates)!=1:
+            raise original
+        fresh=windows()
+        current=identify(fresh)
+        if not current or current.get("process_instance")!=target["process_instance"] or current.get("app_name")!=app:
+            raise original
+        if current.get("is_focused") is not True:
+            if sum(w.get("app_name","").casefold()==app.casefold() for w in fresh if isinstance(w,dict))!=1:
+                raise original
+            self.act({"ref":candidates[0],"action":"click","timeout_ms":4000})
+            for _ in range(3):
+                current=identify(windows())
+                if current and current.get("process_instance")==target["process_instance"] and current.get("is_focused") is True:
+                    break
+                time.sleep(.15)
+            else:
+                raise NativeDesktopError("ACTION_FAILED",{"delivery":"delivered_unverified","retry":"unsafe"},reason="FOREGROUND_NOT_GRANTED")
+        return {"ok":True,"command":"focus-window","data":{"window_id":wid,"method":"taskbar_uia","disposition":{"delivery":"delivered_verified","retry":"unsafe"}}}
+
     def window(self,a:dict)->dict:
         op=string(a.get("operation"),"operation",16,True)
         if op not in WINDOW_ACTIONS:raise ValueError("Unknown window operation")
         scope=native_scope(a,require_target=True)
         sid=session_scope(a)
         if op in ("focus","minimize","maximize","restore"):
-            return self._run("focus-window" if op=="focus" else op,scope,timeout_ms=10000,session_id=sid)
+            from asc_desktop_native import NativeDesktopError
+            try:
+                return self._run("focus-window" if op=="focus" else op,scope,timeout_ms=10000,session_id=sid)
+            except NativeDesktopError as exc:
+                if (op=="focus" and sid is None and a.get("window_id")
+                    and exc.reason=="FOREGROUND_NOT_GRANTED" and exc.disposition=={"delivery":"not_delivered","retry":"safe"}):
+                    return self._focus_taskbar(a["window_id"],exc)
+                raise
         if op=="resize":
             w=number(a.get("width"),"width",None,100,7680)
             h=number(a.get("height"),"height",None,100,4320)
@@ -148,7 +209,8 @@ class WorkflowMixin:
     def verify(self,a:dict)->dict:
         """Private value predicate: compare in RAM, never put secret into argv."""
         target=ref(a.get("ref"))
-        expected=string(a.get("value"),"value",4000,True)
+        if "value" not in a or not isinstance(a["value"],str):raise ValueError("value is required")
+        expected=string(a["value"],"value",4000)
         t=number(a.get("timeout_ms"),"timeout_ms",10000,500,25000)
         sid=session_scope(a)
         start=time.monotonic()
@@ -295,7 +357,8 @@ class WorkflowMixin:
                     disposition=getattr(exc,"disposition",None) or {
                         "delivery":"not_delivered" if safe else "unknown",
                         "retry":"safe" if safe else "unknown"}
-                    results.append({"index":i,"op":op,"ok":False,"code":code,"disposition":disposition})
+                    results.append({"index":i,"op":op,"ok":False,"code":code,"disposition":disposition,
+                                    **({"reason":exc.reason} if getattr(exc,"reason",None) in ("TARGET_OFFSCREEN","TARGET_DISABLED","FOREGROUND_NOT_GRANTED","POSTCONDITION_MISMATCH","FOCUS_INPUT_REQUIRED") else {})})
                     if stop or is_mutation or disposition.get("retry")!="safe":break
             confirmed=len(results)==len(entries) and all(x["ok"] for x in results) and not needs_verification
             return {"ok":confirmed,

@@ -1242,6 +1242,19 @@ class Handler(BaseHTTPRequestHandler):
             name = CLI if path=="/cli.tgz" else path.rsplit("/",1)[-1]
             return self.send(200,self.hub.public_packages[name].read_bytes(),
                              mimetype="application/gzip")
+        if path=="/downloads/asc-remote-hub-android.json":
+            root=Path(__file__).parent/"static/downloads"
+            try:
+                meta=json.loads((root/"asc-remote-hub-android.json").read_text(encoding="utf-8"))
+                apk=(root/"asc-remote-hub-android.apk").read_bytes()
+                if (meta.get("package")!="ru.ascdev.remotehub" or
+                    not isinstance(meta.get("version_code"),int) or meta["version_code"]<1 or
+                    not isinstance(meta.get("version"),str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,3}",meta["version"]) or
+                    meta.get("size")!=len(apk) or not 0<len(apk)<=64*1024*1024 or meta.get("sha256")!=hashlib.sha256(apk).hexdigest()):
+                    raise ValueError("APK metadata mismatch")
+            except (OSError, ValueError, TypeError, AttributeError):
+                raise Failure(404,"Android update unavailable")
+            return self.send(200,meta)
         if path=="/downloads/asc-remote-hub-android.apk":
             apk=Path(__file__).parent/"static/downloads/asc-remote-hub-android.apk"
             if not apk.is_file():
@@ -1269,7 +1282,7 @@ class Handler(BaseHTTPRequestHandler):
                              mimetype="image/png")
         if path=="/static/style.css":
             return self.send(200,(Path(__file__).parent/"static/style.css").read_text(encoding="utf-8"),mimetype="text/css")
-        if path in ("/static/common.js","/static/auth.js","/static/dashboard.js"):
+        if path in ("/static/common.js","/static/auth.js","/static/dashboard.js","/static/qrcode.js"):
             # Separate scripts keep login-page logic out of the account view.
             return self.send(200,(Path(__file__).parent/"static"/path.rsplit("/",1)[-1]).read_text(encoding="utf-8"),
                              mimetype="application/javascript")
@@ -1372,7 +1385,7 @@ class Handler(BaseHTTPRequestHandler):
             owner=self.csrf_owner()
             self.hub.throttle_ip("pair",self.client_ip,20,3600)
             code=self.hub.pairing_create(owner["id"])
-            return self.send(201,{"pairing_code":code,"expires_in":600})
+            return self.send(201,{"pairing_code":code,"expires_in":600,"hub_url":self.hub.base})
         if path=="/api/devices/revoke":
             owner=self.csrf_owner()
             body=self.jsonbody(4096)
