@@ -658,9 +658,9 @@ body.hub-app {
 .pair-qr-block p{margin:8px 0 0}
 @media(max-width:620px){.pair-qr-block{flex-direction:column;align-items:flex-start;gap:14px}}
 
-/* Public account view: use the same shell and installer as the dashboard. */
+/* Public account view: shared visual style, no installer. */
 .hub-guest #welcome { display:block; padding:0; }
-.hub-guest #connect { margin-top:36px; }
+.hub-guest .guest-description { max-width:620px; margin:0 0 24px; }
 .hub-guest .hub-view { scroll-margin-top:24px; }
 .hub-guest .guest-auth { max-width:440px; }
 .hub-guest .guest-auth .install-switch { display:flex; }

@@ -64,7 +64,7 @@ class ServerViewTests(unittest.TestCase):
         page,headers=self.load()
         self.assertIn("auth-form",ids(page))
         self.assertIn("auth-password",ids(page))
-        self.assertIn("quick-installer",ids(page))
+        self.assertNotIn("quick-installer",ids(page))
         self.assertNotIn("panel",ids(page))
         self.assertNotIn("errors-section",ids(page))
         self.assertNotIn("devices",ids(page))
@@ -73,19 +73,24 @@ class ServerViewTests(unittest.TestCase):
         self.assertEqual(headers["Cache-Control"],"no-store")
         self.assertEqual(headers["Vary"],"Cookie")
 
-    def test_public_and_private_share_workspace_and_installer(self):
+    def test_public_and_private_share_style_but_installer_requires_login(self):
         public,_=self.load()
         sid,_=self.hub.session_create(self.owner["id"])
         private,_=self.load(cookie=sid)
         for page in (public,private):
-            for cls in ('app-shell','hub-sidebar','hub-content','card quick-installer',
-                        'install-command-area main-command','advanced-block'):
+            for cls in ('app-shell','hub-sidebar','hub-content'):
                 self.assertIn('class="'+cls+'"',page)
-            self.assertIn('/downloads/asc-remote-hub-android.apk',page)
+            self.assertIn('href="/static/style.css"',page)
         self.assertIn('class="hub-app hub-guest"',public)
-        self.assertNotIn('id="install-create-pair"',public)
-        self.assertNotIn('id="install-qr"',public)
-        self.assertIn('id="install-create-pair"',private)
+        self.assertIn('guest-description',public)
+        for marker in ('quick-installer','install-command','install-create-pair',
+                       'install-qr','manage-agent','/downloads/','/bootstrap.',
+                       '/cli.tgz','/static/qrcode.js'):
+            self.assertNotIn(marker,public)
+        for marker in ('quick-installer','install-command','install-create-pair',
+                       'install-qr','manage-agent','/downloads/asc-remote-hub-android.apk',
+                       '/static/qrcode.js'):
+            self.assertIn(marker,private)
         self.assertIn('id="auth-form"',public)
 
     def test_member_html_has_no_auth_form_in_response_bytes(self):

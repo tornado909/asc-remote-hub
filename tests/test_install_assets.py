@@ -67,14 +67,15 @@ class InstallerAssetTests(unittest.TestCase):
         tags=Tags()
         tags.feed(page)
         self.assertFalse(tags.duplicates)
-        for id in ("quick-installer","install-command","install-copy","install-win",
-                   "install-linux","auth-form","auth-password",
-                   "install-deps-command","install-deps-copy",
-                   "install-bootstrap-script","install-bootstrap-run-hint"):
+        for id in ("auth-form","auth-email","auth-password","tab-login","tab-register"):
             self.assertIn(id,tags.ids)
-        for id in ("panel","errors-section","errors-header-count","devices","admin-panel"):
+        for id in ("panel","errors-section","errors-header-count","devices","admin-panel",
+                   "quick-installer","install-command","install-copy","install-win",
+                   "install-linux","install-deps-command","install-deps-copy",
+                   "install-bootstrap-script","install-bootstrap-run-hint","manage-agent"):
             self.assertNotIn(id,tags.ids)
-        self.assertIn(AGENT,page)
+        self.assertNotIn(AGENT,page)
+        self.assertNotIn("/downloads/",page)
         self.assertNotIn("private-deployment.example.invalid",page)
         self.assertNotIn("tornado909",page)
         self.assertIn('src="/static/auth.js"',page)
@@ -203,7 +204,8 @@ class InstallerAssetTests(unittest.TestCase):
             self.assertIn("/cli.tgz",source)
         with urlopen(self.url+"/",timeout=8) as response:
             page=response.read().decode("utf8")
-        self.assertIn('href="/bootstrap.ps1"',page)
+        self.assertNotIn('href="/bootstrap.ps1"',page)
+        self.assertIn('href="/bootstrap.ps1"',(HERE/'server/static/dashboard.html').read_text(encoding='utf8'))
 
     def test_bootstrap_scripts_never_embed_private_hub(self):
         templates=[

@@ -20,6 +20,7 @@ class FakeNode {
 
 function setup(view,{session=true,badLogin=false}={}){
   const ids=new Map();
+  const guestIds=new Set([...fs.readFileSync(path.join(root,'login.html'),'utf8').matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]));
   const get=id=>{if(!ids.has(id))ids.set(id,new FakeNode(id));return ids.get(id);};
   get('errors-days').value='30';
   get('install-pair-display').hidden=true;
@@ -46,7 +47,7 @@ function setup(view,{session=true,badLogin=false}={}){
   const context={
     fetch,navigator:{userAgent:'Windows',clipboard:{writeText:async()=>{}}},
     location:{origin:'https://hub.example.net',replace:target=>replaced.push(target)},
-    document:{getElementById:get,createElement:kind=>new FakeNode(kind)},
+    document:{getElementById:id=>view==='auth'&&!guestIds.has(id)?null:get(id),createElement:kind=>new FakeNode(kind)},
     URLSearchParams,Option:function(label,value){this.label=label;this.value=value;},
     Date,Set,JSON,String,Number,console,confirm:()=>true
   };
@@ -64,6 +65,12 @@ async function run(){
   assert(guest.requests.some(r=>r.endpoint==='/api/login'));
   assert(!guest.requests.some(r=>r.endpoint==='/api/devices'));
 
+  const register=setup('auth');
+  register.get('tab-register').listeners.click();
+  assert.equal(register.get('auth-submit').textContent,'Зарегистрироваться');
+  await register.get('auth-form').listeners.submit({preventDefault(){}});
+  assert.deepEqual(register.replaced,['/']);
+  assert(register.requests.some(r=>r.endpoint==='/api/register'));
   const bad=setup('auth',{badLogin:true});
   await bad.get('auth-form').listeners.submit({preventDefault(){}});
   assert.equal(bad.replaced.length,0);

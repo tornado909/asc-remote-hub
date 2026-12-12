@@ -66,11 +66,11 @@ async function copyInstallValue(value,success){
     notice('install-notice','Не удалось скопировать: выделите команду или код вручную.');
   }
 }
-$('install-win').addEventListener('click',()=>chooseInstallPlatform('windows'));
-$('install-linux').addEventListener('click',()=>chooseInstallPlatform('linux'));
-$('install-copy').addEventListener('click',()=>copyInstallValue(
+$('install-win')?.addEventListener('click',()=>chooseInstallPlatform('windows'));
+$('install-linux')?.addEventListener('click',()=>chooseInstallPlatform('linux'));
+$('install-copy')?.addEventListener('click',()=>copyInstallValue(
   INSTALL_COMMANDS[installPlatform],'Команда скопирована — вставьте её в терминал.'));
-$('install-deps-copy').addEventListener('click',()=>copyInstallValue(
+$('install-deps-copy')?.addEventListener('click',()=>copyInstallValue(
   DEPENDENCY_COMMANDS[installPlatform],
   'Команда проверки и установки зависимостей скопирована. Затем запустите основную команду подключения.'));
 if($('install-copy-pair')) $('install-copy-pair').addEventListener('click',()=>copyInstallValue(
@@ -142,5 +142,5 @@ for(const operation of ['unpair','uninstall']){
   }
 }
 
-chooseInstallPlatform(typeof navigator!=='undefined' && /Linux/i.test(navigator.userAgent||'')
+if ($('install-win')) chooseInstallPlatform(typeof navigator!=='undefined' && /Linux/i.test(navigator.userAgent||'')
     ? 'linux' : 'windows');
