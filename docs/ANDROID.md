@@ -28,4 +28,4 @@ Updates are checked on launch and every six hours while the agent runs, using th
 
 ## Desktop multi-hub support
 
-With desktop agent 1.2.1 installed, use the Windows tray Add hub command or Linux `remote-hub hub add --hub https://hub.example.org`. Use `remote-hub hub list`, `hub pause`, `hub resume` and `hub remove` to manage profiles. Full access requires explicit permission. See [multi-hub guide in Russian](MULTI_HUB.ru.md).
+With desktop agent 1.2.2 installed, use the Windows tray Add hub command or Linux `remote-hub hub add --hub https://hub.example.org`. Use `remote-hub hub list`, `hub pause`, `hub resume` and `hub remove` to manage profiles. Full access requires explicit permission. See [multi-hub guide in Russian](MULTI_HUB.ru.md).

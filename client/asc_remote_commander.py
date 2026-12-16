@@ -27,7 +27,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Callable
 
-VERSION = "1.2.1"
+VERSION = "1.2.2"
 MAX_INPUT = 2_000_000
 MAX_TEXT = 100_000
 MAX_FILE_WRITE = 256_000
@@ -67,12 +67,12 @@ class Agent:
         # A separate local opt-in for experimental, user-consented Game Agent.
         self.allow_game_agent = enabled("ASC_RC_ALLOW_GAME_AGENT")
         self._game_agent_backend = None
-        # GUI capability does NOT imply permission to hijack the user's active
-        # desktop. This flag must be set LOCALLY in the agent environment.
-        self.allow_interactive_gui = enabled("ASC_RC_ALLOW_INTERACTIVE_GUI")
+        # The bridge sets this from the locally authorized hub profile.
+        # Each physical action still requires explicit interference consent.
+        self.allow_interactive_gui = self.allow_gui and enabled("ASC_RC_ALLOW_INTERACTIVE_GUI")
         # UIA providers may activate themselves even without SendInput.
         # Refuse mutations while the user is actively typing/moving their mouse.
-        self.uia_active_user_override = enabled("ASC_RC_UIA_ALLOW_ACTIVE_USER")
+        self.uia_active_user_override = self.allow_gui and enabled("ASC_RC_UIA_ALLOW_ACTIVE_USER")
         self._uia_focus_interference: set[tuple[int,int]] = set()
         self._native_desktop_backend = None
         self.allow_delete = enabled("ASC_RC_ALLOW_DELETE") and self.allow_write
@@ -315,7 +315,7 @@ class Agent:
                           self.window_controls,
                           required=["hwnd","expected_pid","title_contains"])
                 self._add("window_action",
-                          "TARGETED UIA (no mouse/keyboard injection). May cause some apps to focus themselves; refuses actions while user actively works (<45 sec idle), and remembers windows that steal focus. Validates exact HWND/PID/title and one matching control. Unsupported actions fail; NO fallback to shared desktop.",
+                          "TARGETED UIA (no mouse/keyboard injection). May cause some apps to focus themselves; honors the local profile idle policy (45 sec for restricted GUI profiles), and remembers windows that steal focus. Validates exact HWND/PID/title and one matching control. Unsupported actions fail; NO fallback to shared desktop.",
                           {"hwnd":num("Target HWND from window_list",1,9223372036854775807),
                            "expected_pid":num("Target PID from window_list",1,4294967295),
                            "title_contains":S("Required stable title fragment, >=3 chars"),
@@ -470,7 +470,9 @@ class Agent:
         return {"name": socket.gethostname(), "platform": platform.platform(), "python": platform.python_version(),
                 "agent_version": VERSION, "roots": [str(x) for x in self.roots],
                 "permissions": {"read": True, "write": self.allow_write, "exec": self.allow_exec,
-                                "gui": self.allow_gui, "delete": self.allow_delete}}
+                                "gui": self.allow_gui, "delete": self.allow_delete,
+                                "interactive_gui": self.allow_interactive_gui,
+                                "uia_active_user": self.uia_active_user_override}}
 
     def list_directory(self, a: dict[str, Any]) -> dict[str, Any]:
         p = self.path(a["path"], True)
@@ -976,7 +978,7 @@ class Agent:
         # TWO independent gates: a locally-administered setting plus deliberate
         # per-call opt-in. An LLM cannot enable physical desktop control alone.
         if not self.allow_interactive_gui:
-            raise AccessDenied("Interactive desktop control is disabled by this agent's local policy (ASC_RC_ALLOW_INTERACTIVE_GUI=0); window_controls is always safe to inspect.")
+            raise AccessDenied("Interactive desktop control is not permitted by this hub profile; window_controls can inspect accessible controls.")
         if a.get("allow_desktop_interference") is not True:
             raise AccessDenied("Shared-desktop mouse/keyboard injection is disabled by default. Use window_controls/window_action (background), or explicitly set allow_desktop_interference=true with HWND, expected_pid and title_contains.")
         return self._target_window(a,foreground=foreground)

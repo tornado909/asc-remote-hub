@@ -44,18 +44,18 @@ The agent **never automatically substitutes a mouse click or keyboard injection*
 
 Even UI Automation providers can activate their application as a side effect. This was confirmed during WPF testing. Therefore:
 
-- `window_action` refuses mutations if the Windows desktop registered user input within the previous **45 seconds**. This is checked in Python and again immediately before the operation in PowerShell.
+- `window_action` refuses mutations if a restricted GUI profile requires idle time and the Windows desktop registered input within the previous **45 seconds**. This is checked in Python and again immediately before the operation in PowerShell.
 - If the foreground changes during an action, the agent returns `UIA_FOCUS_INTERFERENCE` and blocks that HWND/PID for the remainder of the agent session. The action may already have occurred, so inspect application state before retrying.
 - `window_controls` is read-only and has no idle-time requirement.
 - OS/UIA providers may ignore requests, lack patterns, or activate themselves. **Background operation is not universally guaranteed.** For truly simultaneous human+agent GUI work, use a separate Windows session/desktop or an application's automation API.
 
-Administrators can override the inactivity guard in the **local agent environment** using `ASC_RC_UIA_ALLOW_ACTIVE_USER=1`, but doing so can disturb the logged-in person. This override is off by default and is not an MCP tool parameter.
+Full Access profiles do not require idle time. A local administrator can set `permissions.uia_active_user` to false in a specific profile to retain the guard; a restricted GUI profile can explicitly opt in. Each profile is evaluated independently.
 
 ## Legacy shared-desktop controls
 
-`click_mouse`, `type_text`, `press_keys`, `scroll_mouse`, `terminal_send`, and `window_focus` are **disabled by default on Windows**, even when `ASC_RC_ALLOW_GUI=1`.
+`click_mouse`, `type_text`, `press_keys`, `scroll_mouse`, `terminal_send`, and `window_focus` are available to Windows Full Access profiles. Restricted GUI profiles require a local opt-in.
 
-To enable a legacy action, the administrator must locally set `ASC_RC_ALLOW_INTERACTIVE_GUI=1` in the agent environment. The action must explicitly include `allow_desktop_interference=true`, plus exact HWND, PID and title. Keyboard/mouse injection also requires that the target is **already the foreground window**. Clicks must lie within its bounds; scrolling requires the mouse to already be inside it. No automatic Alt-based foreground stealing remains.
+The local profile may explicitly set `permissions.interactive_gui` to false to prohibit physical input, or true to opt in when GUI permission exists. The action must explicitly include `allow_desktop_interference=true`, plus exact HWND, PID and title. Keyboard/mouse injection also requires that the target is **already the foreground window**. Clicks must lie within its bounds; scrolling requires the mouse to already be inside it. No automatic Alt-based foreground stealing remains.
 
 Do not enable this on a computer someone is actively using without their agreement.
 
@@ -69,6 +69,6 @@ Do not enable this on a computer someone is actively using without their agreeme
 
 ## Upgrade and testing
 
-The public installer command remains stable: `npx --yes https://hub.example.org/cli.tgz`. Release **1.2.1** includes `client/windows_uia.ps1`, `client/bridge.py` and `client/asc_remote_commander.py`.
+The public installer command remains stable: `npx --yes https://hub.example.org/cli.tgz`. Release **1.2.2** includes `client/windows_uia.ps1`, `client/bridge.py` and `client/asc_remote_commander.py`.
 
 The Windows GUI safety suite is `tests/test_gui_safety.py`. After upgrading, verify `machine_info.agent_version` is `1.1.1` and refresh the MCP client's tool catalog. Never test legacy clicks on an occupied user's desktop.

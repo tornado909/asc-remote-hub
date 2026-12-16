@@ -11,8 +11,8 @@ const readline=require('node:readline/promises');
 const {once}=require('node:events');
 
 const ORIGIN='__HUB_ORIGIN__';
-const VERSION='1.2.1';
-const ARCHIVE='asc-remote-hub-agent-1.2.1.tar.gz';
+const VERSION='1.2.2';
+const ARCHIVE='asc-remote-hub-agent-1.2.2.tar.gz';
 const CHECKSUM='__ARCHIVE_SHA256__';
 const WIN=process.platform==='win32';
 const HOME=os.homedir();
@@ -277,7 +277,7 @@ async function main(){
     catch(_e){fail('Настройки устройства повреждены. Не перезаписываю действующую привязку.');}
     if(existing.hub_url!==ORIGIN || existing.removed){
       const localBridge=path.join(dir,'client','bridge.py');
-      if(!fs.existsSync(path.join(dir,'client','multi_hub.py')))fail('Обновите агент с первого хаба до 1.2.1, затем добавьте новый хаб.');
+      if(!fs.existsSync(path.join(dir,'client','multi_hub.py')))fail('Обновите агент с первого хаба до 1.2.2, затем добавьте новый хаб.');
       if(!opt.mode){const a=await question('Доступ [1: чтение / 2: полный]: ');if(a!==''&&a!=='1'&&a!=='2')fail('Неверный режим');opt.mode=a==='2'?'full':'read-only';}
       const workerPy=WIN?path.join(dir,'.venv','Scripts','python.exe'):py;
       const args=[localBridge,'hub','add','--hub',ORIGIN,'--name',opt.name,'--roots',...allowed.split(';')];

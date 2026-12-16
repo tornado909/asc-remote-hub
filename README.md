@@ -78,7 +78,7 @@ docker compose --profile public up -d --build
 
 The `ASC_HUB_URL` value controls OAuth discovery, callback links, downloadable agent packages and the command displayed on your hub website. **No source-code editing is needed to change the domain.** See [deployment details](docs/DEPLOYMENT.md).
 
-Desktop agent: **1.2.1**. Android agent: **0.6.2**.
+Desktop agent: **1.2.2**. Android agent: **0.6.2**.
 
 ## Connect an Android device (0.6.2)
 

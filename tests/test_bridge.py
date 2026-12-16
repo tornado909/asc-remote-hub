@@ -36,6 +36,53 @@ class BridgeReliabilityTests(unittest.TestCase):
                 self.assertEqual(os.environ["ASC_RC_ROOTS"],";".join(roots))
 
 
+    def test_windows_desktop_permissions_are_independent_per_hub(self):
+        from bridge import desktop_profile_policy
+        full={"write":True,"exec":True,"gui":True}
+        restricted={"gui":True}
+        read_only={"write":False,"exec":False,"gui":False}
+        interactive="ASC_RC_ALLOW_INTERACTIVE_GUI"
+        active="ASC_RC_UIA_ALLOW_ACTIVE_USER"
+        cases=[
+            (full,(True,True)),
+            ({**full,"interactive_gui":False},(False,True)),
+            ({**full,"uia_active_user":False},(True,False)),
+            (restricted,(False,False)),
+            ({**restricted,"interactive_gui":True},(True,False)),
+            ({**read_only,"interactive_gui":True,"uia_active_user":True},(False,False)),
+        ]
+        for permissions,expected in cases:
+            with self.subTest(permissions=permissions):
+                policy=desktop_profile_policy(permissions,windows=True)
+                self.assertEqual((policy[interactive],policy[active]),expected)
+                self.assertFalse(any(desktop_profile_policy(permissions,windows=False).values()))
+
+    def test_profile_loading_clears_inherited_desktop_permissions(self):
+        import json
+        import os
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            with mock.patch.dict(os.environ,{"ASC_RC_ALLOW_INTERACTIVE_GUI":"1",
+                 "ASC_RC_UIA_ALLOW_ACTIVE_USER":"1"}):
+                for name,permissions in (
+                    ("first",{"write":True,"exec":True,"gui":True}),
+                    ("second",{"gui":False,"interactive_gui":True,"uia_active_user":True}),
+                ):
+                    folder=root/name;folder.mkdir()
+                    token=folder/"device-key.secret";token.write_text("A"*48)
+                    config=folder/"agent.json"
+                    config.write_text(json.dumps({"hub_url":"https://hub.example.org",
+                        "token_file":str(token),"roots":[str(root)],"permissions":permissions}))
+                    with mock.patch("bridge.decrypt_secret",return_value="A"*48):
+                        _,_,agent=load_config(config)
+                    allowed=os.name=="nt" and name=="first"
+                    self.assertEqual(agent.allow_interactive_gui,allowed)
+                    self.assertEqual(agent.uia_active_user_override,allowed)
+                    self.assertEqual(os.environ["ASC_RC_ALLOW_INTERACTIVE_GUI"],"1" if allowed else "0")
+                    self.assertEqual(agent.machine_info({})["permissions"]["interactive_gui"],allowed)
+                    if name=="second":self.assertNotIn("press_keys",agent.tools)
+
     def test_ready_marker_contains_no_credentials_and_is_atomic(self):
         import json
         with tempfile.TemporaryDirectory() as tmp:

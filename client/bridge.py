@@ -27,7 +27,7 @@ from urllib.request import Request,build_opener,HTTPRedirectHandler,HTTPSHandler
 from urllib.parse import urlparse
 from asc_remote_commander import Agent
 
-VERSION="1.2.1"
+VERSION="1.2.2"
 
 
 def default_config() -> Path:
@@ -152,6 +152,24 @@ def secure_write(path: Path, contents: str):
         path.write_text(contents,encoding="utf-8")
 
 
+def desktop_profile_policy(permissions, *, windows):
+    """Derive desktop policy from the locally granted permissions of this hub.
+    A full profile includes interactive control; explicit local opt-outs win.
+    Never inherit another profile's desktop policy from the environment.
+    """
+    gui=windows and permissions.get("gui") is True
+    full=gui and all(permissions.get(k) is True for k in ("write","exec"))
+    return {
+        "ASC_RC_ALLOW_INTERACTIVE_GUI": gui and permissions.get("interactive_gui",full) is True,
+        "ASC_RC_UIA_ALLOW_ACTIVE_USER": gui and permissions.get("uia_active_user",full) is True,
+    }
+
+
+def apply_desktop_profile_policy(permissions):
+    for env,allowed in desktop_profile_policy(permissions,windows=os.name=="nt").items():
+        os.environ[env]="1" if allowed else "0"
+
+
 def enroll(args):
     hub=args.hub.rstrip("/")
     check_url(hub)
@@ -163,6 +181,7 @@ def enroll(args):
     for prop,env in (("write","ASC_RC_ALLOW_WRITE"),("exec","ASC_RC_ALLOW_EXEC"),
                      ("gui","ASC_RC_ALLOW_GUI"),("delete","ASC_RC_ALLOW_DELETE")):
         os.environ[env]="1" if permissions[prop] else "0"
+    apply_desktop_profile_policy(permissions)
     agent=Agent()
     confpath=Path(args.config).expanduser().resolve()
     secretpath=confpath.with_name("device-key.dpapi" if os.name=="nt" else "device-key.secret")
@@ -202,6 +221,7 @@ def load_config(path: Path):
     for prop,env in (("write","ASC_RC_ALLOW_WRITE"),("exec","ASC_RC_ALLOW_EXEC"),
                      ("gui","ASC_RC_ALLOW_GUI"),("delete","ASC_RC_ALLOW_DELETE")):
         os.environ[env]="1" if permissions.get(prop,False) else "0"
+    apply_desktop_profile_policy(permissions)
     game=conf.get("game_agent",{})
     if not isinstance(game,dict) or any(
             key not in ("enabled","capture","gpu_test") or type(val) is not bool

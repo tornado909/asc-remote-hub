@@ -1,6 +1,6 @@
 # ASC GUI Engine 0.1: изолированные Win32 Desktop без VM
 
-**Релиз агента:** ASC Remote Hub 1.2.1
+**Релиз агента:** ASC Remote Hub 1.2.2
 **Среда:** Windows 10/11, Python 3.10+, доступные средства Win32 и Windows Job Object.
 
 ## Цель
